@@ -1,0 +1,124 @@
+from collections import defaultdict, deque
+
+EPSILON = 'ε'
+
+class NFA:
+    def __init__(self):
+        self.transitions = defaultdict(lambda: defaultdict(set))
+        self.start_state = None
+        self.accept_states = set()
+        self.states = set()
+        self.alphabet = set()
+
+    def add_transition(self, from_state, symbol, to_state):
+        self.transitions[from_state][symbol].add(to_state)
+        self.states.update([from_state, to_state])
+        if symbol != EPSILON:
+            self.alphabet.add(symbol)
+
+
+class DFA:
+    def __init__(self):
+        self.transitions = {}
+        self.start_state = None
+        self.accept_states = set()
+
+
+# -----------------------------
+# Epsilon Closure
+# -----------------------------
+def epsilon_closure(nfa, states):
+    stack = list(states)
+    closure = set(states)
+
+    while stack:
+        state = stack.pop()
+        for next_state in nfa.transitions[state].get(EPSILON, []):
+            if next_state not in closure:
+                closure.add(next_state)
+                stack.append(next_state)
+
+    return closure
+
+
+# -----------------------------
+# Move Function
+# -----------------------------
+def move(nfa, states, symbol):
+    result = set()
+    for state in states:
+        result |= nfa.transitions[state].get(symbol, set())
+    return result
+
+
+# -----------------------------
+# NFA → DFA Conversion
+# -----------------------------
+def nfa_to_dfa(nfa):
+    dfa = DFA()
+
+    start_closure = frozenset(epsilon_closure(nfa, {nfa.start_state}))
+    dfa.start_state = start_closure
+
+    queue = deque([start_closure])
+    visited = {start_closure}
+
+    while queue:
+        current = queue.popleft()
+        dfa.transitions[current] = {}
+
+        for symbol in nfa.alphabet:
+            next_states = move(nfa, current, symbol)
+            next_closure = frozenset(epsilon_closure(nfa, next_states))
+
+            if not next_closure:
+                continue
+
+            dfa.transitions[current][symbol] = next_closure
+
+            if next_closure not in visited:
+                visited.add(next_closure)
+                queue.append(next_closure)
+
+    # Accept states
+    for state in visited:
+        if any(s in nfa.accept_states for s in state):
+            dfa.accept_states.add(state)
+
+    return dfa
+
+
+# -----------------------------
+# Print DFA
+# -----------------------------
+def print_dfa(dfa):
+    print("DFA Transitions:")
+    for state, paths in dfa.transitions.items():
+        for symbol, next_state in paths.items():
+            print(f"{set(state)} --{symbol}--> {set(next_state)}")
+
+    print("\nStart State:", set(dfa.start_state))
+    print("Accept States:", [set(s) for s in dfa.accept_states])
+
+
+# =============================
+# Example Usage
+# =============================
+if __name__ == "__main__":
+    nfa = NFA()
+
+    # Example NFA
+    # States: 0,1,2
+    # 0 --ε--> 1
+    # 1 --a--> 1
+    # 1 --b--> 2
+
+    nfa.start_state = 0
+    nfa.accept_states = {2}
+
+    nfa.add_transition(0, EPSILON, 1)
+    nfa.add_transition(1, 'a', 1)
+    nfa.add_transition(1, 'b', 2)
+
+    dfa = nfa_to_dfa(nfa)
+    print_dfa(dfa)
